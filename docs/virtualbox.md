@@ -1,34 +1,41 @@
 # Running the demo in an Ubuntu VM in VirtualBox (Windows host)
 
-This guide runs the prototype with PostgreSQL through Docker Compose inside an **existing Ubuntu 24.04 virtual
-machine** in VirtualBox on a **Windows 10** laptop, and opens the registration page and the API from the browser
-in Windows. It takes about 20 minutes, most of it the first Docker build.
+This guide runs the prototype with PostgreSQL through Docker Compose inside an **existing Ubuntu 24.04 Desktop
+virtual machine** in VirtualBox on a **Windows 10** laptop. You can open the registration page in Firefox inside
+the VM, and, after one port-forwarding rule, in the browser in Windows too. It takes about 20 minutes, most of it
+the first Docker build.
 
 ```
-Windows 10 laptop                                   VirtualBox VM (Ubuntu 24.04)
+Windows 10 laptop                                   VirtualBox VM (Ubuntu 24.04 Desktop, Firefox → localhost:8080)
   browser    http://localhost:8080  ──NAT port fwd──▶  :8080  app container (Java 21, Spring Boot)
   PowerShell ssh -p 2222 you@localhost ─────────────▶  :22    sshd (optional)  │
                                                                postgres container ◀┘  (volume pgdata)
 ```
 
-Commands marked **PowerShell** run in Windows; everything else runs in a terminal inside the Ubuntu VM.
+Commands marked **PowerShell** run in Windows. Everything else runs in Ubuntu's **Terminal** app inside the VM:
+press `Ctrl+Alt+T`, or click *Show Apps* (the grid at the bottom of the dock) and search for *Terminal*. To paste
+into the Terminal, use `Ctrl+Shift+V`.
 
 ## 1. Check the VM's resources
 
-Shut the VM down (in Ubuntu: `sudo poweroff`), select it in VirtualBox and open **Settings**:
+Shut the VM down (in Ubuntu: top-right menu → power icon → *Power Off*), select it in VirtualBox and open
+**Settings**:
 
 | Setting | Where | Minimum | Recommended | Why |
 |---|---|---|---|---|
-| Memory | System → Motherboard → Base Memory | 3 GB | 4 GB (6 GB for Ubuntu Desktop) | Maven build, PostgreSQL and the JVM run at the same time on the first start |
+| Memory | System → Motherboard → Base Memory | 4 GB | 6 GB | the desktop and Firefox take ~2 GB; the Maven build, PostgreSQL and the JVM run at the same time on the first start |
 | CPUs | System → Processor | 2 | 2–4 | the first build is CPU-bound |
-| Free disk in the VM | `df -h /` inside Ubuntu | 5 GB | 10 GB | Docker images ~2 GB plus the build |
+| Video memory | Display → Screen | 16 MB | 128 MB | a smoother desktop |
+| Free disk in the VM | `df -h /` in the Terminal | 5 GB | 10 GB | Docker images ~2 GB plus the build |
 
 Leave roughly half of the laptop's memory to Windows. If the VM's disk is nearly full, enlarge it under
 **File → Tools → Virtual Media Manager** (VirtualBox 7) and then grow the partition inside Ubuntu.
 
 ## 2. Forward ports from Windows to the VM
 
-With the default **NAT** network, Windows cannot open the VM's ports until you forward them.
+You can skip this step if you will only use Firefox inside the VM. To open the demo from Windows (its browser, or
+an accounting program on the laptop), forward the port: with the default **NAT** network, Windows cannot reach
+the VM's ports otherwise.
 
 **Settings → Network → Adapter 1** should say *Attached to: NAT*. Open **Advanced → Port Forwarding** and add:
 
@@ -37,7 +44,7 @@ With the default **NAT** network, Windows cannot open the VM's ports until you f
 | web | TCP | 127.0.0.1 | 8080 | | 8080 |
 | ssh | TCP | 127.0.0.1 | 2222 | | 22 |
 
-The `ssh` rule is optional but recommended, see step 3. Rules can be added while the VM is running. With *Host IP*
+The `ssh` rule is only needed for the SSH option in step 3. Rules can be added while the VM is running. With *Host IP*
 set to `127.0.0.1`, only the laptop itself can reach the demo, not other devices on your Wi-Fi, and the Windows
 firewall does not ask for permission.
 
@@ -59,25 +66,32 @@ port is taken.
 `http://<that address>:8080`. NAT with forwarding is recommended because the registration page's *Copy* button
 only works on `localhost` or HTTPS pages, and the demo stays off your local network.
 
-## 3. Optional: work from PowerShell over SSH
+## 3. Copy and paste between Windows and the VM
 
-Copy and paste between Windows and the VM window often does not work without Guest Additions. An SSH session from
-PowerShell avoids that. Inside the VM:
+Typing the commands below by hand is error-prone, so make copy and paste work first. Either option is fine.
+
+**Guest Additions (recommended for the desktop).** They also let the VM window resize with the desktop. In the VM's
+Terminal:
 
 ```bash
-sudo apt update && sudo apt install -y openssh-server
+sudo apt update && sudo apt install -y bzip2 gcc make perl
 ```
 
-Then in **PowerShell** (Windows 10 has the OpenSSH client built in; if `ssh` is not found, add it under
-*Settings → Apps → Optional features → OpenSSH Client*):
+Then in the VM window's menu choose **Devices → Insert Guest Additions CD image**. Ubuntu shows the CD in the
+dock; open it, right-click in the file window → *Open in Terminal*, and run `sudo ./VBoxLinuxAdditions.run`.
+Reboot the VM, then turn on **Devices → Shared Clipboard → Bidirectional**. Copy in Windows with `Ctrl+C` and
+paste into the Terminal with `Ctrl+Shift+V`.
+
+An easy alternative: open this guide in Firefox inside the VM
+(<https://github.com/hribolaznik/electronic-invoices/blob/main/docs/virtualbox.md>) and copy from there.
+
+**SSH from PowerShell.** Install the server in the VM with `sudo apt install -y openssh-server`, add the `ssh`
+forwarding rule from step 2, and connect from **PowerShell** (Windows 10 has the OpenSSH client built in; if `ssh`
+is not found, add it under *Settings → Apps → Optional features → OpenSSH Client*):
 
 ```powershell
 ssh -p 2222 your-ubuntu-user@localhost
 ```
-
-If you would rather type in the VM window, install the Guest Additions instead (VM window menu **Devices → Insert
-Guest Additions CD image**, then follow the prompt in Ubuntu) and turn on **Devices → Shared Clipboard →
-Bidirectional**.
 
 ## 4. Install Docker and get the code (inside the VM)
 
@@ -87,8 +101,8 @@ sudo apt install -y docker.io docker-compose-v2 docker-buildx git curl python3
 sudo usermod -aG docker $USER
 ```
 
-Log out and back in so the `docker` group applies (over SSH: `exit`, then `ssh -p 2222 …` again; on Ubuntu Desktop,
-log out of the desktop session or reboot the VM). Then:
+Log out and back in so the `docker` group applies: top-right menu → power icon → *Log Out*, then log in again
+(rebooting the VM works too; over SSH, `exit` and connect again). Open the Terminal again, then:
 
 ```bash
 docker compose version                 # should print "Docker Compose version v2.x"
@@ -126,16 +140,16 @@ What Compose sets up (see [`docker-compose.yml`](../docker-compose.yml)):
   first start. Stored invoice XML lives in the `payloads` volume.
 * Both have `restart: unless-stopped`, so they come back by themselves after the VM reboots.
 
-## 6. Open it in Windows
+## 6. Open it in a browser
 
-In a browser **in Windows**, open:
+In a browser **in Windows** (needs the `web` rule from step 2), open:
 
 * <http://localhost:8080/>: company registration (Slovenian/English). Fill it in and you get an API key and a
   ready-to-run curl command. Use `localhost` rather than the VM's IP address: the *Copy* button only works on
   `localhost` or HTTPS pages.
 * <http://localhost:8080/openapi.yaml>: the API description, for the accounting-program integration.
 
-On Ubuntu Desktop, the same addresses also work in Firefox inside the VM.
+The same addresses work in **Firefox inside the VM**, without any port forwarding.
 
 The demo company is preloaded with API key `demo-key-123`. The admin listing of registrations (inside the VM):
 
