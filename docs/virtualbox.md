@@ -242,6 +242,8 @@ curl.exe -s http://localhost:8080/api/v1/documents/<id> -H "X-Api-Key: demo-key-
 Take a VirtualBox snapshot (*Machine → Take Snapshot*) after step 7 if you want to return to a known-good demo
 state before showing it to someone.
 
+To work on the code in IntelliJ IDEA inside the VM, continue with [intellij.md](intellij.md).
+
 ## 9. Without Docker (alternative)
 
 If you would rather run the jar directly in the VM:
