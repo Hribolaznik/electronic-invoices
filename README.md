@@ -34,6 +34,9 @@ local `eroute` database (user/password `eroute`). Flyway creates the schema.
 Running it in an Ubuntu VM in VirtualBox (e.g. on a Windows laptop), reachable from the host's browser: see
 [docs/virtualbox.md](docs/virtualbox.md).
 
+Developing in IntelliJ IDEA (shared run configurations for the app, PostgreSQL, tests and the demo script): see
+[docs/intellij.md](docs/intellij.md). `./mvnw` runs Maven without installing it.
+
 Expected `demo.sh` result:
 
 | Sample | Ends as | Channel | Why |

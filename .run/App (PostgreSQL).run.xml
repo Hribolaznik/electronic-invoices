@@ -1,0 +1,12 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="App (PostgreSQL)" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="si.eracuni.eroute.EroutePrototypeApplication" />
+    <module name="eroute-prototype" />
+    <option name="PROGRAM_PARAMETERS" value="--spring.profiles.active=postgres" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+      <option name="RunConfigurationTask" enabled="true" run_configuration_name="PostgreSQL (Docker)" run_configuration_type="ShConfigurationType" />
+    </method>
+  </configuration>
+</component>
