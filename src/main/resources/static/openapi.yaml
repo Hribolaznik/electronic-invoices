@@ -1,0 +1,308 @@
+openapi: 3.1.0
+info:
+  title: e-računi e-route provider – customer API (prototype)
+  version: 0.1.0
+  description: |
+    API for accounting programs (ERP) to send e-invoices through the e-route provider and track them.
+
+    Authentication: every call except registration sends `X-Api-Key: <key>`. The key is shown once at
+    company registration (web UI at `/`). Production target: OAuth 2.0 client credentials.
+
+    Typical integration:
+    1. `GET /api/v1/recipients/{taxNumber}`: can the buyer receive e-invoices, and in which format?
+    2. `POST /api/v1/documents/validate` (optional): dry-run validation before the user presses "Send".
+    3. `POST /api/v1/documents`: send. Keep the returned `id`; send an `Idempotency-Key` so retries are safe.
+    4. Track status by webhook (`PUT /api/v1/webhook`) or by polling `GET /api/v1/events?after=<last eventId>`.
+    5. `GET /api/v1/documents/{id}/receipt`: store the delivery receipt with the invoice.
+
+    Status lifecycle: RECEIVED → VALIDATED → DISPATCHING → SENT → DELIVERED → APPROVED | REJECTED.
+    Terminal failure states: INVALID (validation errors), FAILED (unroutable, refused, or retries exhausted).
+servers:
+  - url: http://localhost:8080
+security:
+  - apiKey: []
+tags:
+  - name: Documents
+  - name: Integration
+  - name: Registration
+paths:
+  /api/v1/documents:
+    post:
+      tags: [Documents]
+      summary: Send an e-invoice
+      description: Body is the raw invoice XML (e-SLOG 2.0, UBL 2.1 Invoice/CreditNote, or CII D16B).
+        Validation runs synchronously. The seller's tax ID must be the registered company's.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema: { type: string, maxLength: 128 }
+          description: Your own unique key per document (e.g. ERP document ID). A repeat returns the original document.
+      requestBody:
+        required: true
+        content:
+          application/xml:
+            schema: { type: string, format: binary }
+      responses:
+        '202': { description: Accepted and queued for sending, content: { application/json: { schema: { $ref: '#/components/schemas/Document' } } } }
+        '200': { description: Duplicate (same bytes or same Idempotency-Key); the original document is returned, content: { application/json: { schema: { $ref: '#/components/schemas/Document' } } } }
+        '422': { description: Invalid; see `issues`. The document is stored with status INVALID for traceability, content: { application/json: { schema: { $ref: '#/components/schemas/Document' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { description: Payload larger than the limit (20 MB) }
+    get:
+      tags: [Documents]
+      summary: List your documents, newest first
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/Status' } }
+        - { name: limit, in: query, schema: { type: integer, default: 50, maximum: 500 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Document' } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/documents/{id}:
+    get:
+      tags: [Documents]
+      summary: Document status, route, receipt and validation issues
+      parameters: [ { $ref: '#/components/parameters/id' } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Document' } } } }
+        '404': { description: Unknown document (or not yours) }
+  /api/v1/documents/{id}/events:
+    get:
+      tags: [Documents]
+      summary: Full status history of one document
+      parameters: [ { $ref: '#/components/parameters/id' } ]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    from: { type: [string, 'null'] }
+                    to: { type: string }
+                    detail: { type: string }
+                    sha256: { type: string }
+                    at: { type: string, format: date-time }
+  /api/v1/documents/{id}/receipt:
+    get:
+      tags: [Documents]
+      summary: Delivery receipt (404 until delivered)
+      parameters: [ { $ref: '#/components/parameters/id' } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Receipt' } } } }
+        '404': { description: Not delivered yet, or unknown }
+  /api/v1/documents/{id}/payload:
+    get:
+      tags: [Documents]
+      summary: Original XML as received
+      description: Returns 410 once the payload has been deleted after successful delivery (ZIERDED Art. 18(3)).
+      parameters: [ { $ref: '#/components/parameters/id' } ]
+      responses:
+        '200': { description: OK, headers: { X-Content-SHA256: { schema: { type: string } } }, content: { application/xml: { schema: { type: string, format: binary } } } }
+        '410': { description: Deleted after delivery }
+  /api/v1/documents/validate:
+    post:
+      tags: [Integration]
+      summary: Validate without sending or storing
+      requestBody: { required: true, content: { application/xml: { schema: { type: string, format: binary } } } }
+      responses:
+        '200': { description: Valid, content: { application/json: { schema: { $ref: '#/components/schemas/ValidationResult' } } } }
+        '422': { description: Invalid, content: { application/json: { schema: { $ref: '#/components/schemas/ValidationResult' } } } }
+  /api/v1/recipients/{taxNumber}:
+    get:
+      tags: [Integration]
+      summary: Can this buyer receive e-invoices, and how?
+      parameters:
+        - { name: taxNumber, in: path, required: true, schema: { type: string, example: SI55512348 } }
+      responses:
+        '200':
+          description: OK (canReceive=false when the buyer is in no directory)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  taxNumber: { type: string }
+                  canReceive: { type: boolean }
+                  name: { type: [string, 'null'] }
+                  channel: { type: [string, 'null'], enum: [UJP, PEPPOL, LOCAL, null] }
+                  source: { type: [string, 'null'], enum: [UJP_REGISTER, PEPPOL_SMP, LOCAL, null] }
+                  receivingFormat: { type: [string, 'null'] }
+                  peppolParticipant: { type: [string, 'null'] }
+  /api/v1/events:
+    get:
+      tags: [Integration]
+      summary: Changes feed for polling
+      description: Returns your status events with eventId greater than `after`, oldest first. Store `nextAfter` and pass it next time.
+      parameters:
+        - { name: after, in: query, schema: { type: integer, format: int64, default: 0 } }
+        - { name: limit, in: query, schema: { type: integer, default: 100, maximum: 1000 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  events: { type: array, items: { $ref: '#/components/schemas/StatusEvent' } }
+                  nextAfter: { type: integer, format: int64 }
+  /api/v1/webhook:
+    put:
+      tags: [Integration]
+      summary: Register a webhook for status changes
+      description: |
+        Every status event is POSTed as JSON (a `StatusEvent`) in order, at least once; deduplicate on `eventId`.
+        Delivery retries until your endpoint answers 2xx. With a secret, each call carries
+        `X-Eroute-Signature: sha256=<hex HMAC-SHA256(secret, raw body)>`. Events from before registration are not replayed;
+        use the changes feed for history.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: { type: string, format: uri }
+                secret: { type: string }
+      responses:
+        '200': { description: Saved }
+        '400': { description: Bad URL }
+    get:
+      tags: [Integration]
+      summary: Current webhook
+      responses: { '200': { description: OK }, '404': { description: None registered } }
+    delete:
+      tags: [Integration]
+      summary: Remove the webhook
+      responses: { '204': { description: Removed } }
+  /api/v1/registrations:
+    post:
+      tags: [Registration]
+      summary: Register a company (used by the web UI)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegistrationRequest' }
+      responses:
+        '201':
+          description: Registered. `apiKey` is returned only here.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  registrationId: { type: string }
+                  tenantId: { type: string }
+                  companyName: { type: string }
+                  taxNumber: { type: string }
+                  apiKey: { type: string }
+                  verificationStatus: { type: string, example: PENDING_VERIFICATION }
+                  listedAsRecipient: { type: boolean }
+        '409': { description: Tax number already registered }
+        '422': { description: 'Invalid input: { "error": "INVALID", "fieldErrors": { field: message } }' }
+components:
+  securitySchemes:
+    apiKey: { type: apiKey, in: header, name: X-Api-Key }
+  parameters:
+    id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Unauthorized: { description: Missing or unknown X-Api-Key }
+  schemas:
+    Status:
+      type: string
+      enum: [RECEIVED, INVALID, VALIDATED, DISPATCHING, SENT, DELIVERED, APPROVED, REJECTED, FAILED]
+    Issue:
+      type: object
+      properties:
+        severity: { type: string, enum: [ERROR, WARNING] }
+        ruleId: { type: string, example: BR-CO-16 }
+        location: { type: string }
+        message: { type: string }
+    Document:
+      type: object
+      properties:
+        id: { type: string, format: uuid, description: UUIDv7 issued at intake (ZIERDED Art. 17(1)(2)) }
+        status: { $ref: '#/components/schemas/Status' }
+        format: { type: string, enum: [ESLOG_2_0, UBL_2_1, CII_D16B, UNKNOWN] }
+        documentType: { type: string, enum: [INVOICE, CREDIT_NOTE] }
+        invoiceNumber: { type: string }
+        issueDate: { type: string }
+        currency: { type: string }
+        payableAmount: { type: string }
+        senderTaxId: { type: string }
+        recipientTaxId: { type: string }
+        recipientEndpointId: { type: [string, 'null'] }
+        sha256: { type: string, description: SHA-256 of the exact bytes received }
+        sizeBytes: { type: integer }
+        payloadStored: { type: boolean }
+        validationArtefacts: { type: string, description: Versioned rule sets applied }
+        channel: { type: [string, 'null'], enum: [UJP, PEPPOL, LOCAL, null] }
+        route: { type: [string, 'null'] }
+        transportMessageId: { type: [string, 'null'] }
+        receiptRef: { type: [string, 'null'] }
+        attempts: { type: integer }
+        lastError: { type: [string, 'null'] }
+        receivedAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        deliveredAt: { type: [string, 'null'], format: date-time }
+        duplicate: { type: boolean }
+        issues: { type: array, items: { $ref: '#/components/schemas/Issue' } }
+    Receipt:
+      type: object
+      properties:
+        documentId: { type: string }
+        invoiceNumber: { type: string }
+        status: { $ref: '#/components/schemas/Status' }
+        channel: { type: string }
+        receiptRef: { type: string }
+        transportMessageId: { type: string }
+        recipientTaxId: { type: string }
+        sha256: { type: string }
+        deliveredAt: { type: string, format: date-time }
+    ValidationResult:
+      type: object
+      properties:
+        valid: { type: boolean }
+        format: { type: string }
+        invoiceNumber: { type: string }
+        senderTaxId: { type: string }
+        recipientTaxId: { type: string }
+        artefacts: { type: array, items: { type: string } }
+        issues: { type: array, items: { $ref: '#/components/schemas/Issue' } }
+    StatusEvent:
+      type: object
+      properties:
+        eventId: { type: integer, format: int64 }
+        documentId: { type: string }
+        invoiceNumber: { type: string }
+        recipientTaxId: { type: string }
+        fromStatus: { type: [string, 'null'] }
+        status: { $ref: '#/components/schemas/Status' }
+        detail: { type: string }
+        receiptRef: { type: [string, 'null'] }
+        sha256: { type: string }
+        at: { type: string, format: date-time }
+    RegistrationRequest:
+      type: object
+      required: [companyName, registrationNumber, taxNumber, street, postalCode, city, contactName, contactEmail, acceptTerms]
+      properties:
+        companyName: { type: string }
+        registrationNumber: { type: string, pattern: '^\d{7}(\d{3})?$' }
+        taxNumber: { type: string, description: 8 digits with valid mod-11 check digit, optional SI prefix }
+        vatRegistered: { type: boolean }
+        street: { type: string }
+        postalCode: { type: string, pattern: '^\d{4}$' }
+        city: { type: string }
+        contactName: { type: string }
+        contactEmail: { type: string, format: email }
+        contactPhone: { type: string }
+        receiveEinvoices: { type: boolean }
+        receivingFormat: { type: string, enum: [ESLOG_2_0, UBL_2_1, CII_D16B] }
+        acceptTerms: { type: boolean, const: true }
