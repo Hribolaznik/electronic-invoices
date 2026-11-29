@@ -1,0 +1,63 @@
+spring:
+  application:
+    name: eroute-prototype
+  datasource:
+    url: jdbc:h2:mem:eroute;DB_CLOSE_DELAY=-1;MODE=PostgreSQL
+    username: sa
+    password: ""
+  servlet:
+    multipart:
+      max-request-size: 25MB
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+eroute:
+  admin-key: admin-dev-key        # protects GET /api/v1/registrations; change outside local dev
+  ingestion:
+    max-payload-bytes: 20971520   # 20 MB
+  storage:
+    payload-dir: ./data/payloads
+  validation:
+    eslog-xsd: ""                 # path to the official GZS e-SLOG 2.0 XSD (e.g. ./schemas/eSLOG20_INVOIC_v200.xsd)
+    peppol-rules-for-peppol-documents: true
+  dispatch:
+    scheduler-enabled: true
+    batch-size: 20
+    max-attempts: 5
+    initial-backoff: 2s
+    stuck-after: 5m
+    poll-interval: 500ms
+    delivery-poll-interval: 1s
+  retention:
+    delete-payload-on-delivery: true
+  ujp:
+    base-url: http://localhost:${server.port}/mock/ujp/b2b
+    provider-id: PROTO-EPOT-001
+    timeout: 10s
+  peppol:
+    base-url: http://localhost:${server.port}/mock/peppol
+    sender-participant-scheme: "9949"
+    timeout: 10s
+  mock:
+    enabled: true
+    delivery-delay: 2s
+    approval-delay: 3s
+    fail-first-sends: 0
+    rejecting-recipients: ["99900017"]
+
+---
+spring:
+  config:
+    activate:
+      on-profile: postgres
+  datasource:
+    url: jdbc:postgresql://localhost:5432/eroute
+    username: eroute
+    password: eroute

@@ -1,0 +1,22 @@
+# Prototype with PostgreSQL instead of the in-memory H2 database.
+#   docker compose up --build    ->  http://localhost:8080
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: eroute
+      POSTGRES_USER: eroute
+      POSTGRES_PASSWORD: eroute
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eroute"]
+      interval: 3s
+      retries: 20
+  app:
+    build: .
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/eroute
+    ports: ["8080:8080"]

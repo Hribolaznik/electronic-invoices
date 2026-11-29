@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Registracija podjetja · e-računi</title>
+  <style>
+    :root {
+      --bg: #f6f7f9; --card: #fff; --text: #1d2330; --muted: #5d6676; --line: #d9dde4;
+      --accent: #1f5fbf; --accent-dark: #174a96; --error: #b42318; --ok: #157347; --ok-bg: #e9f6ef;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+    header { background: var(--card); border-bottom: 1px solid var(--line); }
+    .bar { max-width: 760px; margin: 0 auto; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; }
+    .brand { font-weight: 650; letter-spacing: .2px; }
+    .brand small { font-weight: 400; color: var(--muted); margin-left: 6px; }
+    .lang button { border: 1px solid var(--line); background: none; padding: 3px 9px; border-radius: 6px; cursor: pointer; color: var(--muted); }
+    .lang button[aria-pressed="true"] { background: var(--text); color: #fff; border-color: var(--text); }
+    main { max-width: 760px; margin: 28px auto 60px; padding: 0 20px; }
+    h1 { font-size: 26px; margin: 0 0 6px; }
+    .lead { color: var(--muted); margin: 0 0 24px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 24px; margin-bottom: 18px; }
+    fieldset { border: 0; padding: 0; margin: 0 0 22px; }
+    legend { font-weight: 650; font-size: 16px; margin-bottom: 12px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
+    .full { grid-column: 1 / -1; }
+    label { display: block; font-weight: 550; margin-bottom: 4px; }
+    .hint { font-weight: 400; color: var(--muted); font-size: 13px; }
+    input[type=text], input[type=email], input[type=tel], select {
+      width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: #fff;
+    }
+    input:focus, select:focus { outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); border-color: var(--accent); }
+    .invalid input, .invalid select { border-color: var(--error); }
+    .err { color: var(--error); font-size: 13px; margin-top: 4px; min-height: 0; }
+    .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; }
+    .check input { margin-top: 4px; }
+    .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .choice label { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-weight: 400; cursor: pointer; display: flex; gap: 10px; }
+    .choice label:has(input:checked) { border-color: var(--accent); background: #f1f6fd; }
+    button.primary { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 11px 20px; font: inherit; font-weight: 600; cursor: pointer; }
+    button.primary:hover { background: var(--accent-dark); }
+    button.primary:disabled { opacity: .6; cursor: progress; }
+    .banner { border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; }
+    .banner.error { background: #fdecea; color: var(--error); }
+    .success h2 { margin-top: 0; color: var(--ok); }
+    .keybox { display: flex; gap: 8px; align-items: center; background: var(--ok-bg); border: 1px solid #b9e2c9; border-radius: 8px; padding: 10px 12px; }
+    .keybox code { flex: 1; font-size: 14px; word-break: break-all; }
+    .keybox button { border: 1px solid #9fd2b3; background: #fff; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+    pre { background: #10151f; color: #e6e9ef; padding: 14px; border-radius: 8px; overflow-x: auto; font-size: 13px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 14px 0; }
+    dt { color: var(--muted); }
+    dd { margin: 0; }
+    .note { color: var(--muted); font-size: 13px; }
+    footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 30px; }
+    @media (max-width: 620px) { .grid, .choice { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand">e-računi <small data-i18n="tagline">ponudnik e-poti · prototip</small></div>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-lang="sl" aria-pressed="true">SL</button>
+      <button type="button" data-lang="en" aria-pressed="false">EN</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="form-view">
+    <h1 data-i18n="title">Registracija podjetja</h1>
+    <p class="lead" data-i18n="lead">Registrirajte podjetje za pošiljanje in prejemanje e-računov prek naše e-poti. Po registraciji prejmete API ključ za povezavo z vašim računovodskim programom.</p>
+
+    <div id="banner" class="banner error" hidden></div>
+
+    <form id="reg" class="card" novalidate>
+      <fieldset>
+        <legend data-i18n="sCompany">Podatki o podjetju</legend>
+        <div class="grid">
+          <div class="full field" data-field="companyName">
+            <label for="companyName" data-i18n="companyName">Naziv podjetja</label>
+            <input id="companyName" name="companyName" type="text" autocomplete="organization" required>
+            <div class="err"></div>
+          </div>
+          <div class="field" data-field="registrationNumber">
+            <label for="registrationNumber"><span data-i18n="registrationNumber">Matična številka</span> <span class="hint" data-i18n="hRegNo">(7 ali 10 števk)</span></label>
+            <input id="registrationNumber" name="registrationNumber" type="text" inputmode="numeric" maxlength="10" required>
+            <div class="err"></div>
+          </div>
+          <div class="field" data-field="taxNumber">
+            <label for="taxNumber"><span data-i18n="taxNumber">Davčna številka</span> <span class="hint" data-i18n="hTax">(npr. SI12345679)</span></label>
+            <input id="taxNumber" name="taxNumber" type="text" maxlength="12" required>
+            <div class="err"></div>
+          </div>
+          <div class="full">
+            <label class="check"><input type="checkbox" name="vatRegistered" checked> <span data-i18n="vatRegistered">Podjetje je zavezanec za DDV</span></label>
+          </div>
+          <div class="full field" data-field="street">
+            <label for="street" data-i18n="street">Ulica in hišna številka</label>
+            <input id="street" name="street" type="text" autocomplete="street-address" required>
+            <div class="err"></div>
+          </div>
+          <div class="field" data-field="postalCode">
+            <label for="postalCode" data-i18n="postalCode">Poštna številka</label>
+            <input id="postalCode" name="postalCode" type="text" inputmode="numeric" maxlength="4" autocomplete="postal-code" required>
+            <div class="err"></div>
+          </div>
+          <div class="field" data-field="city">
+            <label for="city" data-i18n="city">Kraj</label>
+            <input id="city" name="city" type="text" autocomplete="address-level2" required>
+            <div class="err"></div>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend data-i18n="sContact">Kontaktna oseba</legend>
+        <div class="grid">
+          <div class="full field" data-field="contactName">
+            <label for="contactName" data-i18n="contactName">Ime in priimek</label>
+            <input id="contactName" name="contactName" type="text" autocomplete="name" required>
+            <div class="err"></div>
+          </div>
+          <div class="field" data-field="contactEmail">
+            <label for="contactEmail" data-i18n="contactEmail">E-pošta</label>
+            <input id="contactEmail" name="contactEmail" type="email" autocomplete="email" required>
+            <div class="err"></div>
+          </div>
+          <div class="field" data-field="contactPhone">
+            <label for="contactPhone"><span data-i18n="contactPhone">Telefon</span> <span class="hint" data-i18n="optional">(neobvezno)</span></label>
+            <input id="contactPhone" name="contactPhone" type="tel" autocomplete="tel">
+            <div class="err"></div>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend data-i18n="sReceive">Prejemanje e-računov</legend>
+        <div class="choice">
+          <label><input type="radio" name="receiveEinvoices" value="true" checked> <span data-i18n="receiveYes">Prek nas želimo tudi prejemati e-račune</span></label>
+          <label><input type="radio" name="receiveEinvoices" value="false"> <span data-i18n="receiveNo">Samo pošiljanje</span></label>
+        </div>
+        <div class="field" data-field="receivingFormat" id="formatField" style="margin-top:14px">
+          <label for="receivingFormat" data-i18n="receivingFormat">Želeni format prejetih računov</label>
+          <select id="receivingFormat" name="receivingFormat">
+            <option value="ESLOG_2_0">e-SLOG 2.0</option>
+            <option value="UBL_2_1">EN 16931 – UBL 2.1 (Peppol)</option>
+            <option value="CII_D16B">EN 16931 – UN/CEFACT CII</option>
+          </select>
+          <div class="err"></div>
+          <p class="note" data-i18n="publishNote">Naziv, matično in davčno številko ter format bomo objavili na seznamu prejemnikov pri UJP, da vam lahko drugi ponudniki pošiljajo račune (ZIERDED, 12. člen).</p>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <div class="field" data-field="acceptTerms">
+          <label class="check"><input type="checkbox" name="acceptTerms"> <span data-i18n="acceptTerms">Strinjam se s splošnimi pogoji storitve in obdelavo osebnih podatkov (različica 2026-11).</span></label>
+          <div class="err"></div>
+        </div>
+      </fieldset>
+
+      <button class="primary" type="submit" id="submit" data-i18n="submit">Registriraj podjetje</button>
+    </form>
+  </section>
+
+  <section id="done-view" hidden>
+    <div class="card success">
+      <h2 data-i18n="doneTitle">Podjetje je registrirano</h2>
+      <dl>
+        <dt data-i18n="companyName">Naziv podjetja</dt><dd id="dCompany"></dd>
+        <dt data-i18n="taxNumber">Davčna številka</dt><dd id="dTax"></dd>
+        <dt data-i18n="status">Status</dt><dd id="dStatus"></dd>
+        <dt data-i18n="recipient">Prejemanje</dt><dd id="dRecipient"></dd>
+      </dl>
+      <p><strong data-i18n="keyTitle">Vaš API ključ</strong> — <span data-i18n="keyOnce">prikazan je samo enkrat. Shranite ga zdaj.</span></p>
+      <div class="keybox"><code id="apiKey"></code><button type="button" id="copy" data-i18n="copy">Kopiraj</button></div>
+      <p style="margin-top:20px" data-i18n="tryIt">Preizkusite ga – pošljite račun iz računovodskega programa:</p>
+      <pre id="curl"></pre>
+      <p class="note" data-i18n="verifyNote">V produkciji bi podjetje preverili v Poslovnem registru (AJPES) in potrdili e-poštni naslov pred aktivacijo. V prototipu je račun aktiven takoj.</p>
+    </div>
+    <button class="primary" type="button" id="again" data-i18n="again">Registriraj drugo podjetje</button>
+  </section>
+
+  <footer data-i18n="footer">Prototip · podatki se hranijo samo v testni bazi</footer>
+</main>
+
+<script>
+const T = {
+  en: {
+    tagline: "e-route provider · prototype", title: "Company registration",
+    lead: "Register your company to send and receive e-invoices through our e-route. After registering you get an API key for connecting your accounting program.",
+    sCompany: "Company details", companyName: "Company name", registrationNumber: "Registration number",
+    hRegNo: "(7 or 10 digits)", taxNumber: "Tax number", hTax: "(e.g. SI12345679)", vatRegistered: "The company is VAT-registered",
+    street: "Street and number", postalCode: "Postal code", city: "City", sContact: "Contact person",
+    contactName: "Full name", contactEmail: "E-mail", contactPhone: "Phone", optional: "(optional)",
+    sReceive: "Receiving e-invoices", receiveYes: "We also want to receive e-invoices through you", receiveNo: "Sending only",
+    receivingFormat: "Preferred format for received invoices",
+    publishNote: "We will publish your name, registration and tax number and format on UJP's recipient list so other providers can send you invoices (ZIERDED, Article 12).",
+    acceptTerms: "I accept the terms of service and the processing of personal data (version 2026-11).",
+    submit: "Register company", doneTitle: "Company registered", status: "Status", recipient: "Receiving",
+    keyTitle: "Your API key", keyOnce: "it is shown only once. Save it now.", copy: "Copy", copied: "Copied",
+    tryIt: "Try it: send an invoice from your accounting program:",
+    verifyNote: "In production the company would be checked against the AJPES business register and the e-mail confirmed before activation. In the prototype the account is active immediately.",
+    again: "Register another company", footer: "Prototype · data is kept in a test database only",
+    pending: "Pending verification", yes: "Yes", no: "No, sending only",
+    errGeneric: "Registration failed. Please check the highlighted fields.", errNetwork: "The server could not be reached. Try again.",
+    errConflict: "A company with this tax number is already registered.",
+    v_companyName: "Enter the company's registered name", v_registrationNumber: "Registration number has 7 or 10 digits",
+    v_taxNumber: "Tax number has 8 digits, optionally prefixed with SI", v_taxChecksum: "This tax number has an invalid check digit",
+    v_street: "Enter the street and house number", v_postalCode: "Slovenian postal codes have 4 digits", v_city: "Enter the city",
+    v_contactName: "Enter a contact person", v_contactEmail: "Enter a valid e-mail address", v_acceptTerms: "You must accept the terms of service"
+  },
+  sl: {
+    pending: "Čaka na preverjanje", yes: "Da", no: "Ne, samo pošiljanje", copied: "Kopirano",
+    errGeneric: "Registracija ni uspela. Preverite označena polja.", errNetwork: "Strežnik ni dosegljiv. Poskusite znova.",
+    errConflict: "Podjetje s to davčno številko je že registrirano.",
+    v_companyName: "Vnesite registrirani naziv podjetja", v_registrationNumber: "Matična številka ima 7 ali 10 števk",
+    v_taxNumber: "Davčna številka ima 8 števk, lahko s predpono SI", v_taxChecksum: "Kontrolna števka davčne številke ni pravilna",
+    v_street: "Vnesite ulico in hišno številko", v_postalCode: "Poštna številka ima 4 števke", v_city: "Vnesite kraj",
+    v_contactName: "Vnesite kontaktno osebo", v_contactEmail: "Vnesite veljaven e-poštni naslov", v_acceptTerms: "Strinjati se morate s pogoji storitve"
+  }
+};
+// Slovenian UI strings live in the HTML; remember them so we can switch back.
+document.querySelectorAll("[data-i18n]").forEach(el => { T.sl[el.dataset.i18n] ??= el.textContent; });
+let lang = localStorage.getItem("lang") || "sl";
+const t = k => T[lang][k] ?? T.sl[k] ?? k;
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll("[data-lang]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
+  document.title = t("title") + " · e-računi";
+}
+document.querySelectorAll("[data-lang]").forEach(b => b.addEventListener("click", () => {
+  lang = b.dataset.lang; localStorage.setItem("lang", lang); applyLang();
+}));
+applyLang();
+
+const form = document.getElementById("reg");
+const formatField = document.getElementById("formatField");
+form.querySelectorAll("input[name=receiveEinvoices]").forEach(r => r.addEventListener("change", () => {
+  formatField.hidden = form.receiveEinvoices.value !== "true";
+}));
+
+// Same rules as the server (RegistrationService.validate); the server stays authoritative.
+function normTax(v) { v = v.replace(/\s/g, "").toUpperCase(); return v.startsWith("SI") && v.length === 10 ? v.slice(2) : v; }
+function taxChecksumOk(n) {
+  const w = [8, 7, 6, 5, 4, 3, 2]; let s = 0;
+  for (let i = 0; i < 7; i++) s += (+n[i]) * w[i];
+  let c = 11 - (s % 11); if (c === 11) return false; if (c === 10) c = 0;
+  return c === +n[7];
+}
+function clientErrors(d) {
+  const e = {};
+  if (!d.companyName || d.companyName.trim().length < 2) e.companyName = t("v_companyName");
+  if (!/^\d{7}(\d{3})?$/.test((d.registrationNumber || "").trim())) e.registrationNumber = t("v_registrationNumber");
+  const tax = normTax(d.taxNumber || "");
+  if (!/^\d{8}$/.test(tax)) e.taxNumber = t("v_taxNumber"); else if (!taxChecksumOk(tax)) e.taxNumber = t("v_taxChecksum");
+  if (!d.street?.trim()) e.street = t("v_street");
+  if (!/^\d{4}$/.test((d.postalCode || "").trim())) e.postalCode = t("v_postalCode");
+  if (!d.city?.trim()) e.city = t("v_city");
+  if (!d.contactName?.trim()) e.contactName = t("v_contactName");
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test((d.contactEmail || "").trim())) e.contactEmail = t("v_contactEmail");
+  if (!d.acceptTerms) e.acceptTerms = t("v_acceptTerms");
+  return e;
+}
+function showErrors(errors) {
+  form.querySelectorAll(".field").forEach(f => {
+    const msg = errors[f.dataset.field];
+    f.classList.toggle("invalid", !!msg);
+    f.querySelector(".err").textContent = msg || "";
+  });
+  const first = Object.keys(errors)[0];
+  if (first) form.querySelector(`[name=${first}]`)?.focus();
+}
+function banner(msg) { const b = document.getElementById("banner"); b.textContent = msg || ""; b.hidden = !msg; }
+
+form.addEventListener("submit", async ev => {
+  ev.preventDefault();
+  banner("");
+  const d = {
+    companyName: form.companyName.value, registrationNumber: form.registrationNumber.value,
+    taxNumber: form.taxNumber.value, vatRegistered: form.vatRegistered.checked,
+    street: form.street.value, postalCode: form.postalCode.value, city: form.city.value,
+    contactName: form.contactName.value, contactEmail: form.contactEmail.value, contactPhone: form.contactPhone.value,
+    receiveEinvoices: form.receiveEinvoices.value === "true", receivingFormat: form.receivingFormat.value,
+    acceptTerms: form.acceptTerms.checked
+  };
+  const errs = clientErrors(d);
+  showErrors(errs);
+  if (Object.keys(errs).length) return;
+
+  const btn = document.getElementById("submit");
+  btn.disabled = true;
+  try {
+    const res = await fetch("/api/v1/registrations", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d)
+    });
+    const body = await res.json().catch(() => ({}));
+    if (res.status === 201) return showDone(body);
+    if (res.status === 409) { showErrors(body.fieldErrors || {}); return banner(t("errConflict")); }
+    showErrors(body.fieldErrors || {});
+    banner(t("errGeneric"));
+  } catch (e) {
+    banner(t("errNetwork"));
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+function showDone(r) {
+  document.getElementById("dCompany").textContent = r.companyName;
+  document.getElementById("dTax").textContent = "SI" + r.taxNumber;
+  document.getElementById("dStatus").textContent = t("pending");
+  document.getElementById("dRecipient").textContent = r.listedAsRecipient ? t("yes") : t("no");
+  document.getElementById("apiKey").textContent = r.apiKey;
+  document.getElementById("curl").textContent =
+`curl -X POST ${location.origin}/api/v1/documents \\
+  -H "X-Api-Key: ${r.apiKey}" \\
+  -H "Content-Type: application/xml" \\
+  --data-binary @racun.xml`;
+  document.getElementById("form-view").hidden = true;
+  document.getElementById("done-view").hidden = false;
+  window.scrollTo(0, 0);
+}
+document.getElementById("copy").addEventListener("click", async e => {
+  await navigator.clipboard.writeText(document.getElementById("apiKey").textContent);
+  e.target.textContent = t("copied");
+  setTimeout(() => { e.target.textContent = t("copy"); }, 1500);
+});
+document.getElementById("again").addEventListener("click", () => {
+  form.reset(); formatField.hidden = false; showErrors({});
+  document.getElementById("done-view").hidden = true;
+  document.getElementById("form-view").hidden = false;
+});
+</script>
+</body>
+</html>
