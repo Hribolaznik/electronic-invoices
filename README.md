@@ -31,8 +31,8 @@ Open <http://localhost:8080/> for company registration. The API description is a
 With PostgreSQL: `docker compose up -d --build` (data is kept in Docker volumes; `docker compose down -v` wipes it), or start the jar with `--spring.profiles.active=postgres` against a
 local `eroute` database (user/password `eroute`). Flyway creates the schema.
 
-Running it in a VirtualBox VM on Ubuntu, reachable from the host's browser: see
-[docs/virtualbox-ubuntu.md](docs/virtualbox-ubuntu.md).
+Running it in an Ubuntu VM in VirtualBox (e.g. on a Windows laptop), reachable from the host's browser: see
+[docs/virtualbox.md](docs/virtualbox.md).
 
 Expected `demo.sh` result:
 

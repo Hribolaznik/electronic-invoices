@@ -3,7 +3,7 @@
 #   docker compose logs -f app     ->  follow the app log
 #   docker compose down            ->  stop; data is kept in the named volumes
 #   docker compose down -v         ->  stop and wipe the database and stored payloads
-# Step-by-step VirtualBox guide: docs/virtualbox-ubuntu.md
+# Step-by-step VirtualBox guide: docs/virtualbox.md
 services:
   postgres:
     image: postgres:17
