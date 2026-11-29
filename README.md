@@ -28,8 +28,11 @@ mvn spring-boot:run          # or: mvn package && java -jar target/eroute-protot
 Open <http://localhost:8080/> for company registration. The API description is at
 <http://localhost:8080/openapi.yaml>. A demo company is preloaded with API key `demo-key-123`.
 
-With PostgreSQL: `docker compose up --build`, or start the jar with `--spring.profiles.active=postgres` against a
+With PostgreSQL: `docker compose up -d --build` (data is kept in Docker volumes; `docker compose down -v` wipes it), or start the jar with `--spring.profiles.active=postgres` against a
 local `eroute` database (user/password `eroute`). Flyway creates the schema.
+
+Running it in an Ubuntu VM in VirtualBox (e.g. on a Windows laptop), reachable from the host's browser: see
+[docs/virtualbox.md](docs/virtualbox.md).
 
 Expected `demo.sh` result:
 
